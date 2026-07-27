@@ -8,7 +8,7 @@ const traceCorrelationFormat = winston.format((info) => {
   if (activeSpan) {
     const spanContext = activeSpan.spanContext();
     const projectId = process.env.GCP_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "";
-    
+
     if (projectId) {
       info["logging.googleapis.com/trace"] = `projects/${projectId}/traces/${spanContext.traceId}`;
     } else {
@@ -108,13 +108,15 @@ const piiMaskingFormat = winston.format((info) => {
   };
 
   const redactedInfo = redactObject(info);
-  
-  // Copy all Symbols from the original info to redactedInfo so that Winston can correctly identify/process the log
+
+  // Copy all Symbols from the original info to redactedInfo so that Winston can correctly identify/process the log,
+  // making sure to redact any serialized string representations that might contain raw PII (e.g. Symbol.for('message')).
   const symbols = Object.getOwnPropertySymbols(info);
-  for (const sym of symbols) {
-    redactedInfo[sym] = (info as any)[sym];
+  for (const symbol of symbols) {
+    const symbolValue = (info as any)[symbol];
+    redactedInfo[symbol] = typeof symbolValue === "string" ? redactPii(symbolValue) : symbolValue;
   }
-  
+
   return redactedInfo;
 });
 

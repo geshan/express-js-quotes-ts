@@ -7,53 +7,64 @@ import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
 import { TraceExporter } from "@google-cloud/opentelemetry-cloud-trace-exporter";
-import { SpanProcessor, ReadableSpan, BatchSpanProcessor, ConsoleSpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { SpanProcessor, ReadableSpan, BatchSpanProcessor, ConsoleSpanExporter, SimpleSpanProcessor, SpanExporter, ExportResult } from "@opentelemetry/sdk-trace-base";
 import { redactPii } from "./utils/pii.js";
 
-class PiiRedactionProcessor implements SpanProcessor {
-  forceFlush(): Promise<void> {
-    return Promise.resolve();
+export function redactSpan(span: ReadableSpan): ReadableSpan {
+  const redactedAttributes = { ...span.attributes };
+  const keys = Object.keys(redactedAttributes);
+  for (const key of keys) {
+    const value = redactedAttributes[key];
+    redactedAttributes[key] = typeof value === "string" ? redactPii(value) : value;
   }
 
-  onStart(): void {
-    // No-op
-  }
+  const redactedName = span.name ? redactPii(span.name) : span.name;
 
-  onEnd(span: ReadableSpan): void {
-    const keys = Object.keys(span.attributes);
-    for (const key of keys) {
-      const val = span.attributes[key];
-      if (typeof val === "string") {
-        span.attributes[key] = redactPii(val);
-      } else if (Array.isArray(val)) {
-        span.attributes[key] = val.map(item => typeof item === "string" ? redactPii(item) : item) as any;
+  return new Proxy(span, {
+    get(target, prop, receiver) {
+      if (prop === "attributes") {
+        return redactedAttributes;
       }
+      if (prop === "name") {
+        return redactedName;
+      }
+      return Reflect.get(target, prop, receiver);
     }
-    
-    // Also scrub PII from the span name
-    if (span.name) {
-      (span as any).name = redactPii(span.name);
-    }
+  });
+}
+
+export class PiiRedactingExporter implements SpanExporter {
+  constructor(private delegate: SpanExporter) { }
+
+  export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
+    const redactedSpans = spans.map(span => redactSpan(span));
+    this.delegate.export(redactedSpans, resultCallback);
   }
 
   shutdown(): Promise<void> {
+    return this.delegate.shutdown();
+  }
+
+  forceFlush?(): Promise<void> {
+    if (this.delegate.forceFlush) {
+      return this.delegate.forceFlush();
+    }
     return Promise.resolve();
   }
 }
 
-// Create custom SpanProcessor that wraps BatchSpanProcessor with redaction
-const piiProcessor = new PiiRedactionProcessor();
-
 const isProduction = process.env.NODE_ENV === "production" || process.env.ENABLE_GCP_TRACE === "true";
 
-const spanProcessors: SpanProcessor[] = [piiProcessor];
+const spanProcessors: SpanProcessor[] = [];
 
 if (isProduction) {
   const traceExporter = new TraceExporter();
-  spanProcessors.push(new BatchSpanProcessor(traceExporter));
+  const redactingExporter = new PiiRedactingExporter(traceExporter);
+  spanProcessors.push(new BatchSpanProcessor(redactingExporter));
 } else {
   const consoleExporter = new ConsoleSpanExporter();
-  spanProcessors.push(new SimpleSpanProcessor(consoleExporter));
+  const redactingExporter = new PiiRedactingExporter(consoleExporter);
+  spanProcessors.push(new SimpleSpanProcessor(redactingExporter));
 }
 
 const sdk = new NodeSDK({

@@ -284,3 +284,62 @@ test("Winston Logger - Map & Set logs redaction and serialization", () => {
   }
 });
 
+test("Winston Logger - Symbol Override Redaction (VULN-002 Regression)", () => {
+  const logs: any[] = [];
+  class CaptureTransport extends winston.Transport {
+    log(info: any, callback: () => void) {
+      logs.push(info);
+      if (callback) callback();
+    }
+  }
+
+  const captureTransport = new CaptureTransport();
+  const testLogger = winston.createLogger({
+    format: winston.format.combine(
+      winston.format.simple(), // Generates Symbol.for('message')
+      logger.format // Applies our redaction format
+    ),
+    transports: [captureTransport],
+  });
+
+  const sensitiveMessage = "Contact me at john.doe@example.com or call 555-555-0199.";
+  testLogger.info(sensitiveMessage);
+
+  assert.strictEqual(logs.length, 1);
+  const loggedItem = logs[0];
+  const messageSymbol = Symbol.for("message");
+  const finalFormattedMessage = loggedItem[messageSymbol];
+
+  assert.ok(loggedItem.message.includes("[REDACTED_EMAIL]"), "Direct message property was not redacted");
+  assert.ok(finalFormattedMessage.includes("[REDACTED_EMAIL]"), "Symbol.for('message') value was not redacted");
+  assert.ok(!finalFormattedMessage.includes("john.doe@example.com"), "PII leaked in internal Winston symbol");
+});
+
+test("OpenTelemetry - Exporter Span Redaction (VULN-001 Regression)", async () => {
+  const { redactSpan } = await import("../src/instrumentation.js");
+  
+  // Construct a mock ReadableSpan
+  const mockSpan: any = {
+    name: "GET /api/quotes?email=john.doe@example.com",
+    attributes: {
+      "http.url": "https://example.com/api/quotes?email=john.doe@example.com",
+      "db.statement": "SELECT * FROM authors WHERE email = 'john.doe@example.com'",
+      "non.sensitive": "regular-data"
+    }
+  };
+
+  const redacted = redactSpan(mockSpan);
+
+  // Assert proxy overrides attributes
+  assert.notStrictEqual(redacted, mockSpan);
+  assert.strictEqual(redacted.attributes["non.sensitive"], "regular-data");
+  assert.strictEqual(redacted.attributes["db.statement"], "SELECT * FROM authors WHERE email = '[REDACTED_EMAIL]'");
+  assert.strictEqual(redacted.attributes["http.url"], "https://example.com/api/quotes?email=[REDACTED]");
+  assert.strictEqual(redacted.name, "GET /api/quotes?email=[REDACTED]");
+
+  // Verify original mockSpan was NOT modified directly (immutable protection)
+  assert.strictEqual(mockSpan.attributes["db.statement"], "SELECT * FROM authors WHERE email = 'john.doe@example.com'");
+  assert.strictEqual(mockSpan.name, "GET /api/quotes?email=john.doe@example.com");
+});
+
+
