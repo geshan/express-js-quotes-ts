@@ -141,6 +141,22 @@ curl -X GET http://localhost:3000/api/quotes
 curl -X GET http://localhost:3000/api/authors
 ```
 
+### 5. Verify Author Email Deliverability
+Queries the database for up to 10 unverified authors and checks their email deliverability via QuickEmailVerification API.
+
+* **Endpoint**: `POST /api/authors/verify-emails`
+* **cURL Command**:
+```bash
+curl -X POST http://localhost:3000/api/authors/verify-emails
+```
+* **Sample Response (200 OK)**:
+```json
+{
+  "message": "Processed authors for email deliverability",
+  "processedCount": 10
+}
+```
+
 ---
 
 ## ☁️ Google Cloud Deployment
