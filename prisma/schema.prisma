@@ -9,12 +9,14 @@ generator client {
 }
 
 model author {
-  id         Int      @id @default(autoincrement())
-  name       String   @unique
-  email      String?  @unique
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
-  quotes     quote[]
+  id                   Int       @id @default(autoincrement())
+  name                 String    @unique
+  email                String?   @unique
+  is_email_deliverable Boolean   @default(false)
+  email_checked_at     DateTime?
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
+  quotes               quote[]
 }
 
 model quote {

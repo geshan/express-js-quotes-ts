@@ -10,5 +10,6 @@ const controller = new AuthorController(service);
 
 router.get("/", controller.getAll);
 router.post("/", controller.create);
+router.post("/verify-emails", controller.verifyEmails);
 
 export default router;

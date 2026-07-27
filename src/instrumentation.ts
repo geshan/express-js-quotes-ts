@@ -7,7 +7,8 @@ import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
 import { TraceExporter } from "@google-cloud/opentelemetry-cloud-trace-exporter";
-import { SpanProcessor, ReadableSpan, BatchSpanProcessor, ConsoleSpanExporter, SimpleSpanProcessor, SpanExporter, ExportResult } from "@opentelemetry/sdk-trace-base";
+import { SpanProcessor, ReadableSpan, BatchSpanProcessor, ConsoleSpanExporter, SimpleSpanProcessor, SpanExporter } from "@opentelemetry/sdk-trace-base";
+import { ExportResult } from "@opentelemetry/core";
 import { redactPii } from "./utils/pii.js";
 
 export function redactSpan(span: ReadableSpan): ReadableSpan {

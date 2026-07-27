@@ -26,4 +26,16 @@ export class AuthorController {
       res.status(500).json({ error: err.message });
     }
   };
+
+  verifyEmails = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { processedCount } = await this.authorService.verifyAuthorEmails(10);
+      res.status(200).json({
+        message: "Processed authors for email deliverability",
+        processedCount,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  };
 }
