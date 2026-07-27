@@ -4,6 +4,32 @@ A robust, layered Express.js TypeScript REST API for managing technical quotes a
 
 ---
 
+## 🗄️ Database Schema (ER Diagram)
+
+```mermaid
+erDiagram
+    author ||--o{ quote : "has many"
+    author {
+        int id PK "autoincrement"
+        string name UK "unique"
+        string email UK "nullable, unique"
+        boolean is_email_deliverable "default: false"
+        datetime email_checked_at "nullable"
+        datetime created_at
+        datetime updated_at
+    }
+    quote {
+        int id PK "autoincrement"
+        string text
+        int author_id FK "references author(id)"
+        datetime created_at
+        datetime updated_at
+    }
+```
+
+
+---
+
 ## 🚀 Getting Started
 
 ### Prerequisites
