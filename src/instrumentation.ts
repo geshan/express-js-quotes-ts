@@ -14,12 +14,8 @@ export function redactSpan(span: ReadableSpan): ReadableSpan {
   const redactedAttributes = { ...span.attributes };
   const keys = Object.keys(redactedAttributes);
   for (const key of keys) {
-    const val = redactedAttributes[key];
-    if (typeof val === "string") {
-      redactedAttributes[key] = redactPii(val);
-    } else if (Array.isArray(val)) {
-      redactedAttributes[key] = val.map(item => typeof item === "string" ? redactPii(item) : item) as any;
-    }
+    const value = redactedAttributes[key];
+    redactedAttributes[key] = typeof value === "string" ? redactPii(value) : value;
   }
 
   const redactedName = span.name ? redactPii(span.name) : span.name;
@@ -38,7 +34,7 @@ export function redactSpan(span: ReadableSpan): ReadableSpan {
 }
 
 export class PiiRedactingExporter implements SpanExporter {
-  constructor(private delegate: SpanExporter) {}
+  constructor(private delegate: SpanExporter) { }
 
   export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
     const redactedSpans = spans.map(span => redactSpan(span));
